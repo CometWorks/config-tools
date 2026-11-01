@@ -45,6 +45,8 @@ internal sealed class Installer
         Receipt,
         Desktop;
     internal string Game;
+    internal SteamSettings Integration = new("launch-options", null);
+    internal Func<string, Action<string>, CancellationToken, Task> InstallRuntime = PortableRuntime.Install;
 
     internal static bool Modern(string path) =>
         Required.All(name => File.Exists(Path.Combine(path, name)))
@@ -300,10 +302,13 @@ internal sealed class Installer
         }
     }
 
-    internal void Commit(string stage, byte[] state, string? desktop)
+    internal void Commit(string stage, byte[] state, string? desktop, string? registration = null, string? manifest = null)
     {
         string? backup = null;
         bool switched = false;
+        byte[]? oldRegistration = registration is not null && File.Exists(registration) ? File.ReadAllBytes(registration) : null;
+        if (registration is not null && Files.Exists(registration) && !SteamIntegration.Owns(registration, Target))
+            throw new SetupError("The Steam compatibility registration belongs to another installation; it was not changed.");
         byte[]? oldState = File.Exists(Receipt) ? File.ReadAllBytes(Receipt) : null;
         byte[]? oldDesktop = File.Exists(Desktop) ? File.ReadAllBytes(Desktop) : null;
         try
@@ -319,6 +324,11 @@ internal sealed class Installer
             Directory.Move(stage, Target);
             switched = true;
             Write(Receipt, state);
+            if (registration is not null)
+            {
+                if (manifest is not null) Write(registration, Encoding.UTF8.GetBytes(manifest));
+                else if (oldRegistration is not null) File.Delete(registration);
+            }
             if (desktop is not null)
                 Write(Desktop, Encoding.UTF8.GetBytes(desktop));
             else if (
@@ -346,6 +356,11 @@ internal sealed class Installer
                 Files.Remove(Target);
             if (backup is not null && Directory.Exists(backup))
                 Directory.Move(backup, Target);
+            if (registration is not null)
+            {
+                if (oldRegistration is null) File.Delete(registration);
+                else Files.Write(registration, oldRegistration);
+            }
             if (oldState is null)
                 File.Delete(Receipt);
             else
@@ -383,6 +398,12 @@ internal sealed class Installer
         using var operationLock = Files.Lock(StateDir);
         Validate(action);
         ResolveGame();
+        var savedIntegration = SteamIntegration.Read(Receipt);
+        Integration = action == "uninstall" ? savedIntegration with { Pending = savedIntegration.Mode == "compat-tool" || savedIntegration.Pending }
+            : SteamIntegration.Resolve(options, Receipt);
+        string? registration = Integration.Root is null ? null : SteamIntegration.Registration(Integration.Root, Target);
+        if (registration is not null && Files.Exists(registration) && !SteamIntegration.Owns(registration, Target))
+            throw new SetupError("An unrelated Steam compatibility registration occupies this path.");
         if (action != "uninstall")
             report(CometWorks.ConfigTools.Prerequisites.Pulsar(Game));
         string parent = Path.GetDirectoryName(Target)!;
@@ -443,20 +464,40 @@ internal sealed class Installer
                     else
                         File.Move(entry, dest);
                 }
+            if (savedIntegration.Mode == "compat-tool")
+                foreach (string name in SteamIntegration.OwnedFiles) Files.Remove(Path.Combine(stage, name));
+            if (action != "uninstall" && Integration.Mode == "compat-tool")
+            {
+                if (savedIntegration.Mode != "compat-tool" && SteamIntegration.OwnedFiles.Any(name => Files.Exists(Path.Combine(stage, name))))
+                    throw new SetupError("The installation contains files reserved for Steam integration. Keep them safe and choose another folder.");
+                await InstallRuntime(Path.Combine(stage, "dotnet-runtime"), report, token);
+                SteamIntegration.StageLauncher(stage);
+            }
             token.ThrowIfCancellationRequested();
             Files.RequireStopped(Target);
+            JsonElement previousSteamMappings = JsonSerializer.SerializeToElement(new Dictionary<string, string?>());
+            if (File.Exists(Receipt))
+            {
+                using var previous = JsonDocument.Parse(File.ReadAllBytes(Receipt));
+                if (previous.RootElement.TryGetProperty("previousSteamMappings", out var mappings)) previousSteamMappings = mappings.Clone();
+            }
             byte[] state = JsonSerializer.SerializeToUtf8Bytes(
                 new
                 {
                     target = Target,
                     installed = action != "uninstall",
                     game = Game,
+                    integration = Integration.Mode,
+                    steamRoot = Integration.Root,
+                    pendingSteam = Integration.Pending,
+                    previousSteamMappings,
                     version = action == "uninstall" ? null : version,
                     sha256 = checksum,
                 }
             );
             // Cancellation stops before this point. Never interrupt a switch halfway through.
-            Commit(stage, state, action == "uninstall" ? null : DesktopContents);
+            Commit(stage, state, action == "uninstall" ? null : DesktopContents, registration,
+                action != "uninstall" && Integration.Mode == "compat-tool" ? SteamIntegration.Manifest(Target) : null);
             if (action == "uninstall")
             {
                 report($"Program files removed. Settings and other files remain in {Target}");
@@ -467,14 +508,23 @@ internal sealed class Installer
             else
             {
                 report($"Pulsar installed in {Target}");
-                report($"Set {GameName} launch options in Steam to:");
-                report(LaunchOptions);
-                report(
-                    "Keep extra game/Pulsar arguments after %command%. The menu shortcut starts Steam."
-                );
-                report(
-                    "Pulsar itself still requires the .NET 10 runtime; the setup tool's bundled runtime is private to this executable."
-                );
+                if (Integration.Mode == "compat-tool")
+                {
+                    report("Steam compatibility tool registered. Apply Steam setup to select Pulsar automatically; Steam must close before its settings are changed.");
+                    report("Restart Steam after applying. Clear any old Pulsar launch wrapper from Launch Options, keeping game arguments.");
+                    report("A private .NET 10 runtime is included for Pulsar and its Steam launcher.");
+                }
+                else
+                {
+                    report($"Set {GameName} launch options in Steam to:");
+                    report(LaunchOptions);
+                    report(
+                        "Keep extra game/Pulsar arguments after %command%. The menu shortcut starts Steam."
+                    );
+                    report(
+                        "Pulsar itself still requires the .NET 10 runtime; the setup tool's bundled runtime is private to this executable."
+                    );
+                }
             }
         }
         finally

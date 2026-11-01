@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Terminal.Gui;
 using Xunit;
 
-namespace Pulsar.Config.Tests;
+namespace Magnetar.Config.Tests;
 
 public class TerminalInputTests
 {

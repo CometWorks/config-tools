@@ -24,7 +24,6 @@ this patch when upgrading the library; do not just change the expected hash.
 Upstream source:
 https://github.com/gui-cs/Terminal.Gui/blob/v1.19.0/Terminal.Gui/ConsoleDrivers/NetDriver.cs
 
-Regression checks: `TerminalInputTests` exercises the bundled queues under
-concurrent production; `Scripts/test-terminal-input.py` drives a published tool
-through a real Linux PTY with bursts of mouse/menu input and checks keyboard
-navigation afterwards.
+Regression checks: `MagnetarConfigTests/TerminalInputTests.cs` exercises the
+bundled queues under concurrent production. PulsarConfig now uses Avalonia and
+does not include Terminal.Gui or this patch.

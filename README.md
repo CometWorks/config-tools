@@ -1,6 +1,7 @@
 # CometWorks config tools
 
-Standalone terminal tools for configuring and managing Pulsar and Magnetar.
+Standalone tools for configuring and managing Pulsar and Magnetar.
+PulsarConfig uses an Avalonia desktop UI; MagnetarConfig keeps a terminal UI for SSH.
 Both support **Windows x64 and Linux x64**, with installation management, profiles,
 plugin configuration, dependency checks and self-updates.
 
@@ -14,14 +15,14 @@ Choose **PulsarConfig** or **MagnetarConfig** from [Releases](https://github.com
 | Linux | The tool’s `-linux-x64.bin` | Make it executable with `chmod +x filename`, then run `./filename`. |
 
 Each download is a single executable with its runtime and libraries included.
-No separate .NET, Python or NuGet installation is needed. Open the tool to choose
+No separate .NET, Python or NuGet installation is needed to run either tool. PulsarConfig needs a graphical desktop for its UI; CLI actions remain headless. Open the tool to choose
 an installation or manage an existing one; `--help` lists command-line options.
 On Windows, keep the tool outside the installation folder when installing,
 updating or uninstalling it, because Windows locks running executables.
 
 ## Updating the tools
 
-Each launch checks for a newer stable release in the background. Choose **Update…**
+Each launch checks for a newer stable release in the background. PulsarConfig reports availability in the desktop status area; open **Tool updates** to review it. MagnetarConfig shows a prompt. Choose **Update…**
 when prompted, or **Later** to continue. The check times out after eight seconds;
 network failures never block startup. You can also open **Tool updates** manually.
 
@@ -41,11 +42,13 @@ the new version works; with the tool closed, it can be restored over the executa
 
 ## Appearance
 
-Both tools default to **Sandstone**. **Graphite**, **Sage**, **Plum** and **Turbo C**
+PulsarConfig offers light/dark desktop appearance, saved separately in
+`pulsar-desktop-theme` beside the terminal preference below.
+MagnetarConfig defaults to **Sandstone**. **Graphite**, **Sage**, **Plum** and **Turbo C**
 are also available. Quiet themes use the console’s default background, including
 transparency; Turbo C retains the terminal’s classic 16-colour palette.
 
-The theme is shared by both tools for your account on this machine:
+The terminal theme preference is stored for your account on this machine:
 
 - Windows: `%LOCALAPPDATA%\CometWorks\config-tools\theme`.
 - Linux: `$XDG_CONFIG_HOME/CometWorks/config-tools/theme`, defaulting to
@@ -68,7 +71,8 @@ prerequisites. Setup reports missing dependencies before installation.
 
 ## Build and test
 
-Install the .NET 10 SDK. Both projects use Terminal.Gui 1.19 and xUnit tests.
+Install the .NET 10 SDK. PulsarConfig uses Avalonia 11.3; MagnetarConfig uses
+Terminal.Gui 1.19. Both have xUnit tests; Pulsar desktop tests use Avalonia.Headless.
 Select a tool and runtime; the same commands apply to either project:
 
 ```powershell

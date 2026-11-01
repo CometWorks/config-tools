@@ -1,256 +1,192 @@
 # PulsarConfig
 
-PulsarConfig is a .NET 10 / Terminal.Gui tool for configuring, launching,
-installing, and managing Pulsar on Windows and Linux for Space Engineers 1 and 2. Release executables bundle
-.NET and all managed dependencies: no Python or separate .NET install is needed
-to run setup. Steam, the chosen game, GPU drivers, and the .NET 10 runtime remain
-prerequisites for running Pulsar and the game; the tool's private runtime does
-not install a system runtime.
+PulsarConfig is an Avalonia desktop application for configuring, launching,
+installing and managing Pulsar on Windows x64 and Linux x64, for Space Engineers
+1 and 2. MagnetarConfig retains its terminal UI for SSH administration.
 
-Download `PulsarConfig-win-x64.exe` on Windows or `PulsarConfig-linux-x64.bin` on Linux from the
-[config-tools releases](https://github.com/CometWorks/config-tools/releases):
+Download `PulsarConfig-win-x64.exe` or `PulsarConfig-linux-x64.bin` from the
+[config-tools releases](https://github.com/CometWorks/config-tools/releases).
+Windows opens a normal application window without a console. On Linux, make the
+file executable (`chmod +x PulsarConfig-linux-x64.bin`) and run it from your
+file manager or a terminal. A graphical session with X11/XWayland and the usual
+font/rendering libraries is needed; headless CLI commands still work without it.
+The tool includes its own .NET runtime. Run as your Steam user, without sudo.
 
-```sh
-# Download PulsarConfig-linux-x64.bin from the latest pulsarconfig-v* release.
-chmod +x PulsarConfig-linux-x64.bin
-./PulsarConfig-linux-x64.bin
-```
+## Install Pulsar
 
-The main screen shows the selected installation, game, configuration directory,
-and Steam launch options. Use **Choose installation** on the home screen to choose another
-installation or switch SE1/SE2. An optional config override supports `-home` and
-custom setups; point it at the directory Pulsar actually uses. The defaults are
-`<install>/Legacy` for SE1 and `<install>/Modern` for SE2. CLI equivalents:
+New installations open a guided wizard: welcome → game → Steam method → location
+→ review/install → finish. Back keeps your choices, and no installation starts
+until you choose **Install Pulsar** on the review step. **I already have Pulsar**
+opens discovery and a folder picker. Existing installations open the dashboard;
+**Manage Pulsar** remains available for updates, uninstall and advanced operations.
 
-```sh
-./PulsarConfig-linux-x64.bin --target ~/Games/Pulsar --game se1
-./PulsarConfig-linux-x64.bin --target ~/Games/Pulsar --game se2 --config /path/to/Modern
-```
+The desktop uses the CometWorks cyan accent, charcoal/off-white surfaces, DM Sans
+body text, Manrope headings and shared brand mark, matching Quasar and Nebula.
 
-**F5 Start game** asks Steam to launch the selected game with its existing launch
-options (`steam -applaunch 244850` for SE1, `1133870` for SE2). It preserves Steam's
-arguments, overlay, input configuration, and environment. The tool does not
-rewrite Steam settings; ensure the displayed installation matches the launch
-options already configured in Steam.
+Choose one of the two installation methods:
 
-**Manage Pulsar** on the home screen opens the installation form described below.
-Tab moves between fields and buttons; Enter activates the selected action.
-Installation sets the target folder; Release accepts `latest` or a tag such as
-`v2.4.1`; Game accepts `auto`, `se1`, or `se2`. Each operation asks for
-confirmation and displays a progress log.
-Cancel task stops downloads/preparation before the installation is switched.
-Run as your normal Steam user, without sudo.
+- **Launch argument option** installs Pulsar and displays the command to copy
+  into the game's Steam **Properties → General → Launch Options**. For SE1 it
+  uses `Interim.exe`/`Interim.bin`; for SE2 it uses `Modern.exe`/`Modern.bin`.
+  Preserve `%command%` and put extra game arguments after it. This method needs
+  a separate x64 .NET 10 runtime to run Pulsar; the tool's own runtime is private.
+- **Install as Steam compatibility tool** registers this installation with the
+  chosen Steam client and installs a private .NET 10 runtime for Pulsar. This
+  method is available on Windows and Linux, with platform-specific launchers and
+  manifests. Windows client discovery/launch remains to be verified on a real
+  Windows Steam installation; use launch arguments if the client does not honour
+  the tool. Native Steam is required on Linux. Flatpak Steam requires its own
+  sandbox-compatible Pulsar extension and is rejected by this installer.
 
-The unified package supplies both launchers. Game selection chooses the menu
-shortcut and displayed Steam command, not a different package. Updates preserve
-the saved choice; a new installation defaults to SE1. Use `--game se2` to select
-SE2 directly. SE2 setup rejects packages missing the Modern launcher before
-replacing any existing installation. Windows packages also include the Legacy
-.NET Framework launcher. The displayed Steam command uses Interim for SE1 and
-Modern for SE2; existing Steam launch options are never rewritten.
+Compatibility mode follows the design in
+[Pulsar PR #78](https://github.com/SpaceGT/Pulsar/pull/78), with a compiled launcher
+instead of the experimental shell script. It recognises the exact Steam app ID,
+preserves argument boundaries, skips Steam setup/graphics probes and disables
+Pulsar's internal updater. Both launchers use the profiles beside the installation,
+matching the configuration editor; no `-useHome` migration is imposed.
 
-## Navigation and terminal size
+After compatibility installation, a prompt offers **Apply and restart Steam**.
+Close games first. Accepting asks Steam to exit normally, waits for it to stop,
+selects Pulsar automatically for the chosen game, and reopens Steam if it was
+running. If Steam was already closed, settings are applied and you can start it
+normally. Cancel leaves setup pending; **Home → Apply Steam setup** retries it.
+There is no need to choose the compatibility tool manually in Steam.
 
-The home screen groups game/plugin actions on the left and installation/tool
-actions on the right. Every button uses the same hover outline, with shortcut
-labels shown only in the bottom bar. Installation paths sit below both columns. **F1** returns
-home; **F2** changes the theme. Mouse movement highlights buttons, lists and bottom
-shortcuts without moving keyboard focus. Keyboard input restores keyboard
-highlighting. The bottom bar is outside Tab/arrow focus navigation, but its
-shortcuts work from setup and dialogs too. Navigation cancels unsaved forms;
-running setup tasks cancel and finish cleanup before navigation proceeds.
+Steam settings are edited only while Steam is closed, with backups and checks
+for concurrent changes. Existing settings and comments are preserved. A
+recognised launch wrapper for this Pulsar installation is removed from the
+game's Launch Options, preserving trailing game arguments. Other launch wrappers
+are kept; remove conflicting wrappers yourself. Steam-wide defaults and other
+games are not changed. Backups use the `.pulsar.bak` suffix.
 
-On startup, the TUI requests at least **128 columns × 40 rows**, preserving larger
-windows. It uses the terminal’s resize request and the native console API on
-Windows. A terminal or window manager can decline the request; manual resizing
-continues to work. CLI commands do not resize the terminal.
+The default Pulsar folder is `%LOCALAPPDATA%\Pulsar` on Windows or
+`$XDG_DATA_HOME/Pulsar` (normally `~/.local/share/Pulsar`) on Linux. A tool beside
+an installed Pulsar defaults to it. `PULSAR_DATA_DIR` or `--target` overrides this.
+Keep the tool outside that folder when installing/updating/uninstalling on Windows,
+where running executables lock their directories.
 
-## Windows
+The unified package includes both games' launchers. Game selection chooses the
+shortcut and automatic Steam assignment; it does not select a different package.
+Updates preserve the saved game and installation method. Use Update with another
+selection to change them. An older receipt without a method defaults to launch
+arguments. Install SE1 and SE2 against the same Pulsar folder if desired.
 
-Run `PulsarConfig-win-x64.exe` normally. Installation defaults to
-`%LOCALAPPDATA%\Pulsar`; **Choose installation** selects an existing folder.
-Keep the configuration tool outside that folder for install/update/uninstall,
-so Windows does not lock the directory being replaced. Configuration editing
-and self-update also work when the tool is beside Pulsar.
+## Desktop navigation
 
-Setup downloads and verifies the Windows ZIP, installs all three launchers,
-preserves settings, and creates a Start Menu shortcut through Steam. Steam is
-located through its registry entry or standard installation folder. Dependency
-checks cover .NET 10, .NET Framework 4.8, Steam and the selected game. Running
-launchers and hosted game processes must be closed before setup or config edits.
+The sidebar opens Home, Plugins, Profiles, Dev folders, Sources, Manage Pulsar and
+Tool updates. The window resizes and scrolls; keyboard focus uses standard desktop
+Tab navigation. Wizard choice cards fill the available content width, with centred
+radio indicators; selected cards keep their cyan styling on hover in both themes.
+**Light / dark** changes appearance and saves a Pulsar-only setting
+beside the shared tool preferences. Magnetar's terminal theme is unaffected.
 
-Steam launch options use quoted Windows paths, for example:
+**Choose installation** lists detected and remembered installations, supports a
+native folder picker and a bounded folder search, and accepts an optional
+configuration override. The usual configuration locations are `<install>/Legacy`
+for SE1 and `<install>/Modern` for SE2. Set an override when using `-useHome` or a
+custom configuration location. Explicit CLI paths retain precedence.
 
-```text
-"C:\Games\Pulsar\Interim.exe" %command%
-"C:\Games\Pulsar\Modern.exe" %command%
-```
+**Start game** asks Steam to launch app 244850 (SE1) or 1133870 (SE2), retaining
+Steam's launch configuration, overlay and controls. The selected installation
+must match the installation configured in Steam.
 
-Keep additional game arguments after `%command%`. The tool starts Steam with
-`-applaunch`, retaining Steam’s configured launch options, overlay and controls.
-Use the same CLI actions below with the Windows executable and Windows paths;
-offline installation accepts `--archive C:\Downloads\Pulsar-v2.4.1-win-x64.zip`.
+## Plugins, development folders, sources and profiles
 
-## Plugins, dev folders, sources, and profiles
+- **Plugins** lists cached hub/plugin catalogs, local manifests, local DLLs and
+  development folders. Filter by name, ID or type; use Toggle selected, Space or
+  double-click to change the active profile. Enabling a plugin includes cached
+  dependencies. Missing dependencies are reported before saving. Pulsar refreshes
+  remote catalogs on game launch.
+- **Dev folders** registers a development source by selecting its XML manifest.
+  Edit its name, folder, manifest, Enabled flag, active-profile selection and
+  Debug build flag. Registration and selection in the active profile are separate.
+  Folder renames update matching development IDs in saved profiles.
+- **Sources** manages remote hubs, plugin repositories, local hubs and Workshop
+  sources. Remote sources expose branch, manifest (where applicable), Enabled
+  and Trusted. Location changes invalidate their cached hash/check time.
+  Removing a source keeps its files and saved profile selections.
+- **Profiles** saves the active plugin set, loads, updates, renames or deletes
+  named presets. Loading/overwriting/deleting asks first. Version pins, debug
+  flags and unknown XML fields are preserved. `Current` is reserved.
 
-- **F3 Plugins** browses cached hub/plugin catalogs, local hub manifests, local
-  DLLs, and registered dev folders. Filter by name/ID/type; Space, Enter, or
-  Toggle changes the active profile. Enabling a plugin also enables its cached
-  dependencies. Missing dependencies are reported before writing. Remote
-  catalogs are refreshed by Pulsar on game launch.
-- **F6 Dev folders** adds a source by selecting its plugin manifest XML. Edit its
-  display name, folder, manifest filename, source Enabled flag, active-profile
-  selection, and Debug build flag. Unchecking Debug build selects Release.
-  The profile ID is the folder name, matching Pulsar; the manifest filename is
-  stored as `File` in `Sources/sources.xml`. Renaming the folder updates matching
-  dev IDs in saved profiles as well as Current.
-- **F7 Sources** adds/edits/removes remote hubs, individual plugin
-  repositories, local hubs, and Workshop sources. Remote entries expose branch,
-  manifest file (plugin repos), Enabled, and Trusted. Editing remote source
-  locations clears their cached hash/check time for Pulsar's next refresh.
-- **F4 Profiles** saves the active set under a new name, loads a preset into
-  Current, updates a preset, renames it, or deletes it. Version pins, debug
-  flags, mod selections, and unknown XML fields are preserved. `Current` is
-  reserved for the active profile. Loading/deleting/overwriting asks first.
+Changes save automatically through the existing configuration editor. Existing
+files get `.bak` backups before their first change per session. Writes are atomic,
+retain permissions and roll back multi-file operations on failure. Malformed XML
+is reported without replacing it. Editing and setup share an operation lock and
+require Pulsar and its game to be closed.
 
-Edits use `Profiles/Current.xml` and `Sources/sources.xml` beneath the selected
-configuration directory. Existing files get a `.bak` copy before their first
-change in a session. Writes are atomic and retain file permissions; operations
-that touch multiple files roll back if a write fails. Malformed XML is reported
-without replacing it. Edits share the installer's operation lock and require
-Pulsar/the game to be closed, preventing a running loader from overwriting them.
-Removing sources unregisters them; source files and profile selections remain.
+## Installation safety and recovery
 
-## Tool updates and prerequisite checks
+Install/update verifies GitHub's SHA-256 digest and rejects unsafe package paths.
+Compatibility mode resolves the current stable .NET 10 runtime from Microsoft's
+release metadata and verifies the published SHA-512 before extracting it.
+The runtime and launcher are staged before any installation is switched.
+No distro package manager or system-wide runtime modification is involved.
 
-**Check for tool updates** on the home screen checks for newer `pulsarconfig-vX.Y.Z` releases and can
-update this executable after closing the tool. `--check-update`, `--self-update`, and
-`--tool-version` provide the headless equivalents. Tool updates are separate
-from Pulsar package updates; see the [update and recovery details](../README.md#updating-the-tools).
+The previous directory remains beside the target as
+`.Pulsar-backup-TIMESTAMP-SUFFIX`. It includes the program and user data. Receipts
+and shortcut backups are under `$XDG_STATE_HOME/pulsar-installer` on Linux and
+`%LOCALAPPDATA%\CometWorks\config-tools\pulsar-installer` on Windows. A failed
+switch restores the previous program, receipt, desktop entry and Steam registration.
+Keep disk space for staging and backups; remove backups after checking the update.
 
-Setup's **Check prerequisites** button and `PulsarConfig check --game se1` report
-.NET 10 and Steam/game discovery, plus .NET Framework on Windows or
-Vulkan/Opus, display libraries and optional audio on Linux.
-Install and update also run these checks before downloading. They are
-advisory: Steam containers can supply libraries absent on the host, and installation
-can precede runtime setup. File/path validation, writable staging, checksums and
-running-process checks remain mandatory. Uninstall does not require game runtimes.
+Cancel task stops preparation and downloads. A switch already in progress finishes
+or rolls back before the window closes. Setup refuses unrelated non-empty folders,
+unsafe paths, concurrent operations and running installations.
 
-On Linux, the check accepts either Wayland or X11 and respects an existing
-`SDL_VIDEODRIVER`; it does not choose a display backend or modify input settings.
-The bundled tool runtime does not satisfy Pulsar's separate .NET 10 requirement.
+Uninstall removes package-owned files for both games, this installation's shortcut,
+and its compatibility registration/runtime where applicable. Profiles, local
+plugins and user files remain; game installations and saves are never removed.
+Compatibility mode offers the same Steam restart prompt to remove only mappings
+that still point to this Pulsar installation, restoring the prior tool selection
+when recorded. Other tools' mappings are preserved.
+With launch arguments, remove the Pulsar wrapper and `%command%` manually while
+keeping game arguments. Older LinuxCompat wrapper layouts require a new folder;
+retain the old files and settings.
 
-## Install, update, and uninstall
+## Tool updates and prerequisites
 
-The default location is `%LOCALAPPDATA%\Pulsar` on Windows or
-`$XDG_DATA_HOME/Pulsar` (normally `~/.local/share/Pulsar`) on Linux. A tool placed inside an installed Pulsar directory
-defaults to that installation instead. `PULSAR_DATA_DIR` or `--target` overrides it. Updates
-keep the chosen path, profiles, custom plugins, and other user files. Existing
-portable unified Pulsar installations can also be updated. Use **Check for tool updates** on the home screen or `--self-update`
-to update the tool itself. Older unified
-packages published by linux-compat (for example 2.3.3) use Update.
+Tool updates checks newer stable `pulsarconfig-vX.Y.Z` releases. Startup checks are
+bounded to eight seconds and report availability without navigating away from
+an open screen or installing anything. **Update and close** requires an explicit
+choice, verifies the download and keeps the previous executable. Reopen the tool
+after it closes. See [tool update recovery](../README.md#updating-the-tools).
 
-The tool downloads the matching Windows x64 ZIP or Linux x64 tar.gz from **SpaceGT/Pulsar**, verifies
-GitHub's SHA-256 digest, rejects unsafe archive entries, and prepares a complete
-staging directory before switching installations. A failure during the switch
-restores the previous program, receipt, and desktop entry. Setup refuses to
-replace a running installation or an unrelated non-empty directory.
-
-The previous directory is retained beside the target as
-`.Pulsar-backup-TIMESTAMP-SUFFIX` (using your chosen folder name). This includes
-program files and user data. Receipts and shortcut backups are stored under
-`$XDG_STATE_HOME/pulsar-installer`, normally `~/.local/state/pulsar-installer`.
-Keep enough disk space for the current installation, staging copy, and backups.
-Remove backups yourself after verifying the new installation to reclaim space.
-
-Uninstall removes the package-owned launcher files and `Libraries`, plus this
-installation's menu shortcut. This removes **both game launchers**, not only the
-selected game. It **keeps** profiles, local plugins, other user
-files, and the backup. Space Engineers files and saves are never removed.
-After uninstalling, remove the Pulsar executable and `%command%` from both games'
-Steam launch options if configured, keeping any game arguments.
-
-## Steam launch options
-
-Setup displays the exact launch option for the selected game. In Steam, open
-that game's **Properties → General → Launch Options**. For SE1:
-
-```text
-/path/to/your/Interim.bin %command%
-```
-
-For SE2:
-
-```text
-/path/to/your/Modern.bin %command%
-```
-
-Replace `/path/to/your/` with your Pulsar installation folder and keep
-`%command%` unchanged. You can configure both games against the same installation.
-
-Keep extra arguments, such as `-nosplash -noprompt`, after `%command%`. Paths
-containing spaces are quoted. The tool does not rewrite Steam's configuration
-while Steam is running. The installed menu shortcut launches the selected game
-through Steam (SE1: 244850; SE2: 1133870), so configure its launch option first.
-
-Setup does not add a launch wrapper, set overlay variables, or force X11/Wayland.
-The normal unified Pulsar and Steam launch paths remain responsible for those.
-
-## Existing installations
-
-On startup without an explicit `--target` or `--config`, a single valid saved
-installation opens directly. Otherwise, choose an installation from the picker.
-Use **Choose installation** or **Manage Pulsar** from the main screen to open
-installation management explicitly. It checks the tool directory, working directory, data-home
-location, installer receipts, and remembered selections. Manually unpacked
-current releases are recognized by their program files; no receipt is required.
-`PULSAR_DATA_DIR` and explicit command-line paths retain precedence.
-
-Use **Choose installation** from the dashboard or setup to switch folders.
-**Browse** selects an arbitrary installation; **Search folder** scans a selected
-parent (up to four levels and 2,000 directories, skipping hidden child folders
-and directory links). Back cancels a search. **Refresh** checks the known paths
-again. To install somewhere new, enter its full folder path and choose
-**Install new**. Successful selections are remembered in per-user tool settings.
-
-Setup shows the detected status and enables applicable actions. All action
-buttons occupy three rows, with matching mouse and keyboard highlight areas.
-Tab/Shift-Tab follow the form; fields scroll into view on smaller terminals.
-
-Older LinuxCompat wrapper installations are detected but no longer managed.
-Install the current release in a new folder and retain your old files/settings.
-Migration, `--source`, and `--settings` have been removed. The active configuration
-override remains `--config`; supported Windows Legacy launchers are unaffected.
+**Check prerequisites** reports .NET 10, Steam and the selected game, plus .NET
+Framework 4.8 on Windows or GPU/display/audio libraries on Linux. These checks are
+advisory; host libraries can differ from those in Steam's container. Compatibility
+mode includes .NET 10 but the game's other prerequisites still apply. Neither
+X11/Wayland nor SDL input settings are forced for the game.
 
 ## Scripted and offline use
 
-An explicit action with `--yes` uses the same implementation without the terminal UI:
+CLI actions work without opening Avalonia or requiring a display:
 
 ```sh
-./PulsarConfig-linux-x64.bin install --target "$HOME/Games/Pulsar" --yes
-./PulsarConfig-linux-x64.bin install --game se2 --target "$HOME/Games/Pulsar" --yes
-./PulsarConfig-linux-x64.bin update --target "$HOME/Games/Pulsar" --version v2.4.0 --yes
-./PulsarConfig-linux-x64.bin uninstall --target "$HOME/Games/Pulsar" --yes
+PulsarConfig install --target /path/to/Pulsar --integration launch-options --yes
+PulsarConfig install --target /path/to/Pulsar --game se2 --integration compat-tool --steam-root /path/to/Steam --yes
+PulsarConfig update --target /path/to/Pulsar --yes
+PulsarConfig uninstall --target /path/to/Pulsar --yes
+PulsarConfig apply-steam --target /path/to/Pulsar --yes
 ```
 
-Choose one install command for a new installation. To switch an existing
-installation's shortcut to SE2, use `update --game se2`; this also updates the
-shared package. Omitting `--game` preserves the saved choice.
+`apply-steam` requires Steam already closed; the CLI never restarts it. Run this
+command after compatibility install/uninstall, then start Steam normally.
+`--integration auto` (default) preserves the saved mode. Omitting `--game` keeps
+the saved game. The same options work with Windows paths.
 
-`--archive /path/to/pulsar-v2.4.0-linux-x64.tar.gz` uses a local release archive.
-Supply `--sha256 HEX_DIGEST` to verify it; otherwise a local archive is treated
-as a file you already trust.
+`--archive FILE` uses a trusted local Pulsar ZIP/tar.gz, optionally checked with
+`--sha256 HEX`. Compatibility mode still downloads its private runtime, so use
+launch arguments for fully offline installation. `--check-update`, `--self-update`,
+`--tool-version` and `--help` remain available.
 
-## Validation
+## Build and validation
 
 ```sh
 dotnet test PulsarConfigTests/PulsarConfigTests.csproj -c Release
+pwsh -File Scripts/publish.ps1 -Tool PulsarConfig -Rid linux-x64
 ```
 
-## Appearance
-
-Press **F2 Theme** to choose **Muted** or **Turbo C**. Switching applies immediately
-and preserves the current form and operation. The choice is saved for both tools
-in [machine-local user settings](../README.md#appearance), independently of the
-Pulsar install and game profiles. Pulsar defaults to muted until a preference is
-saved.
+The build embeds a platform-specific `PulsarCompat` launcher. Publishing still
+produces one self-contained configuration-tool executable. Desktop tests use
+Avalonia.Headless; installer, XML compatibility and self-update tests remain.

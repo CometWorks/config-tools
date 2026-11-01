@@ -2,5 +2,6 @@
   <Project Path="MagnetarConfig/MagnetarConfig.csproj" />
   <Project Path="MagnetarConfigTests/MagnetarConfigTests.csproj" />
   <Project Path="PulsarConfig/PulsarConfig.csproj" />
+  <Project Path="PulsarCompat/PulsarCompat.csproj" />
   <Project Path="PulsarConfigTests/PulsarConfigTests.csproj" />
 </Solution>

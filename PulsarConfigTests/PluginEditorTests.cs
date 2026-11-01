@@ -344,49 +344,4 @@ public sealed class PluginEditorTests : IDisposable
         }
     }
 
-    [Fact]
-    public void Full_shell_navigates_all_editors_without_writing_config()
-    {
-        var driver = new Terminal.Gui.FakeDriver();
-        Type type = typeof(Terminal.Gui.FakeDriver).Assembly.GetType("Terminal.Gui.FakeMainLoop")!;
-        var loop = (Terminal.Gui.IMainLoopDriver)
-            Activator.CreateInstance(
-                type,
-                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
-                null,
-                new object[] { driver },
-                null
-            )!;
-        Terminal.Gui.Application.Init(driver, loop);
-        try
-        {
-            CometWorks.ConfigTools.TerminalTheme.Apply();
-            using var shell = new ConfigShell(Options);
-            Assert.Null(shell.MenuBar);
-            var state = Terminal.Gui.Application.Begin(shell);
-            foreach (
-                Action navigate in new Action[]
-                {
-                    shell.Plugins,
-                    shell.DevFolders,
-                    shell.Sources,
-                    shell.Profiles,
-                    shell.Dashboard,
-                }
-            )
-            {
-                navigate();
-                bool wait = false;
-                Terminal.Gui.Application.RunMainLoopIteration(ref state, false, ref wait);
-            }
-            Assert.IsAssignableFrom<Terminal.Gui.Button>(shell.MostFocused);
-            Terminal.Gui.Application.End(state);
-            Assert.False(File.Exists(Editor.SourcesPath));
-            Assert.False(File.Exists(Editor.CurrentPath));
-        }
-        finally
-        {
-            Terminal.Gui.Application.Shutdown();
-        }
-    }
 }

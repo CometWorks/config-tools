@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Linux PTY smoke: open unregistered installs from standalone tools. Stdlib only."""
+"""Linux PTY smoke: open an unregistered Magnetar install. Stdlib only."""
 import fcntl
 import os
 from pathlib import Path
@@ -14,14 +14,13 @@ import termios
 import time
 
 
-def check(executable, product):
+def check(executable):
+    product = "Magnetar"
     executable = str(Path(executable).resolve())
     with tempfile.TemporaryDirectory(prefix='config-discovery-') as directory:
         root = Path(directory)
         install = root / 'unpacked'
-        names = (['Interim.bin', 'Interim.dll', 'Interim.runtimeconfig.json',
-                  'Libraries/Interim/Pulsar.Shared.dll'] if product == 'Pulsar' else
-                 ['MagnetarInterim.bin', 'MagnetarInterim.dll', 'MagnetarInterim.runtimeconfig.json'])
+        names = ['MagnetarInterim.bin', 'MagnetarInterim.dll', 'MagnetarInterim.runtimeconfig.json']
         for name in names:
             path = install / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -65,7 +64,7 @@ def check(executable, product):
                 if not returning:
                     expect('Installations')
                     os.write(fd, b'\r')  # Activate the selected discovered installation.
-                expect('Changes are saved' if product == 'Pulsar' else 'Worlds')
+                expect('Worlds')
                 history = root / '.config' / 'CometWorks' / 'config-tools' / (product.lower() + '-installs.json')
                 assert str(install) in history.read_text()
                 assert not list((root / 'state').rglob('*.json')), 'Discovery wrote installer receipts'
@@ -81,7 +80,6 @@ def check(executable, product):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
-        raise SystemExit('Usage: test-install-discovery.py PULSAR_EXECUTABLE MAGNETAR_EXECUTABLE')
-    check(sys.argv[1], 'Pulsar')
-    check(sys.argv[2], 'Magnetar')
+    if len(sys.argv) != 2:
+        raise SystemExit('Usage: test-install-discovery.py MAGNETAR_EXECUTABLE')
+    check(sys.argv[1])

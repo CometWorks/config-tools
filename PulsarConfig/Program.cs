@@ -1,3 +1,4 @@
+using Avalonia;
 using System.Runtime.InteropServices;
 
 namespace Pulsar.Config;
@@ -7,7 +8,9 @@ internal sealed class Options
     public string? Action,
         Config,
         Archive,
-        Sha256;
+        Sha256,
+        SteamRoot;
+    public string Integration = "auto";
     public string Target =
         Environment.GetEnvironmentVariable("PULSAR_DATA_DIR")
         ?? (
@@ -40,7 +43,8 @@ internal sealed class Options
                 case "install"
                 or "update"
                 or "uninstall"
-                or "check" when options.Action is null:
+                or "check"
+                or "apply-steam" when options.Action is null:
                     options.Action = arg;
                     break;
                 case "--target":
@@ -62,6 +66,12 @@ internal sealed class Options
                 case "--game":
                     options.Game = Value();
                     break;
+                case "--integration":
+                    options.Integration = Value();
+                    break;
+                case "--steam-root":
+                    options.SteamRoot = Value();
+                    break;
                 case "--yes":
                     options.Yes = true;
                     break;
@@ -74,28 +84,39 @@ internal sealed class Options
         }
         if (options.Game is not ("auto" or "se1" or "se2"))
             throw new SetupError("Choose --game auto, se1 or se2.");
+        if (options.Integration is not ("auto" or "launch-options" or "compat-tool"))
+            throw new SetupError("Choose --integration auto, launch-options or compat-tool.");
         return options;
     }
 }
 
 internal static class Program
 {
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool AttachConsole(uint processId);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "MessageBoxW")]
+    private static extern int MessageBox(IntPtr owner, string text, string caption, uint type);
+
     [DllImport("libc")]
     private static extern uint geteuid();
 
-    private static async Task<int> Main(string[] args)
+    [STAThread]
+    private static int Main(string[] args)
     {
+        if (OperatingSystem.IsWindows() && args.Length > 0) AttachConsole(unchecked((uint)-1));
+        bool desktopRequested = args.Length == 0;
         try
         {
-            if (await CometWorks.ConfigTools.SelfUpdate.Handle(args) is int updateResult)
+            if (CometWorks.ConfigTools.SelfUpdate.Handle(args).GetAwaiter().GetResult() is int updateResult)
                 return updateResult;
             var options = Options.Parse(args);
+            desktopRequested = options.Action is null && !options.Help;
             if (options.Help)
             {
                 Console.WriteLine(
                     """
-                    Pulsar configuration — omit the action to open the terminal UI.
-                    PulsarConfig [install|update|uninstall|check] [options]
+                    Pulsar configuration — omit the action to open the desktop app.
+                    PulsarConfig [install|update|uninstall|check|apply-steam] [options]
 
                     --target DIR     Installation folder
                     --game GAME      auto (saved choice), se1 or se2
@@ -103,6 +124,8 @@ internal static class Program
                     --version TAG    Pulsar release tag, or latest
                     --archive FILE   Use a local release .zip or .tar.gz
                     --sha256 HEX     Expected checksum for a local archive
+                    --integration MODE  auto (saved), launch-options or compat-tool
+                    --steam-root DIR Steam client folder for compatibility-tool registration
                     --yes            Confirm an explicitly named CLI action
                     --check-update   Check for a newer PulsarConfig release
                     --self-update    Update this tool executable (separate from Pulsar)
@@ -123,17 +146,14 @@ internal static class Program
             }
             if (options.Action is null)
             {
-                if (Console.IsInputRedirected || Console.IsOutputRedirected)
-                    throw new SetupError(
-                        "The TUI needs a terminal. Use an action with --yes for scripts."
-                    );
-                ConfigUi.Run(options);
+                DesktopApp.Options = options;
+                DesktopApp.Build().StartWithClassicDesktopLifetime(args);
             }
             else
             {
                 if (!options.Yes)
                     throw new SetupError(
-                        "Use --yes to confirm a CLI action, or omit the action for the TUI."
+                        "Use --yes to confirm a CLI action, or omit the action for the desktop app."
                     );
                 using var cancellation = new CancellationTokenSource();
                 Console.CancelKeyPress += (_, e) =>
@@ -141,10 +161,12 @@ internal static class Program
                     e.Cancel = true;
                     cancellation.Cancel();
                 };
-                await new Installer(options, Console.WriteLine).Run(
+                if (options.Action == "apply-steam")
+                    SteamIntegration.Apply(options); // CLI never closes or restarts Steam without a desktop prompt.
+                else new Installer(options, Console.WriteLine).Run(
                     options.Action,
                     cancellation.Token
-                );
+                ).GetAwaiter().GetResult();
             }
             return 0;
         }
@@ -156,6 +178,8 @@ internal static class Program
         catch (Exception error)
         {
             Console.Error.WriteLine($"Pulsar setup: {error.Message}");
+            if (OperatingSystem.IsWindows() && desktopRequested)
+                MessageBox(IntPtr.Zero, error.Message, "PulsarConfig", 0x10);
             return 1;
         }
     }

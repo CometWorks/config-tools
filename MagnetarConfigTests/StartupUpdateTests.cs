@@ -7,7 +7,7 @@ using CometWorks.ConfigTools;
 using Terminal.Gui;
 using Xunit;
 
-namespace PulsarConfigTests;
+namespace Magnetar.Config.Tests;
 
 [Collection("ui-single-threaded")]
 public class StartupUpdateTests
