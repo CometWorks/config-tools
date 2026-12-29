@@ -99,7 +99,7 @@ internal sealed class PluginEditor
                         "RemoteHubSources",
                         new XElement(
                             "RemoteHub",
-                            new XElement("Name", "PluginHub"),
+                            new XElement("Name", "Pulsar Hub"),
                             new XElement(
                                 "Repo",
                                 Game == "se2" ? "StarCpt/PluginHub-SE2" : "StarCpt/PluginHub"
